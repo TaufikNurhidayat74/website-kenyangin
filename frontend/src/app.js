@@ -4,7 +4,35 @@
    varian & catatan item, Dine-In/Takeaway, pajak PB1 10%,
    pembayaran QRIS/Kasir, E-Struk & Live Order Tracker
    ========================================================= */
+/* ---------- Order Service (Built-in localStorage untuk GitHub Pages) ---------- */
+const KY = (() => {
+  const KEY = 'ky_shared_orders';
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+  const write = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
 
+  return {
+    shortCode(id) {
+      const clean = String(id || '').replace(/[^a-zA-Z0-9]/g, '');
+      return '#' + (clean.slice(-4) || '0001').toUpperCase();
+    },
+    async createOrder(payload) {
+      const orders = read();
+      const newOrder = { ...payload, id: 'ORD-' + Date.now(), status: 'baru', createdAt: new Date().toISOString() };
+      orders.unshift(newOrder);
+      write(orders);
+      return newOrder;
+    },
+    async getOrders() { return read(); },
+    async getOrder(id) { return read().find(o => String(o.id) === String(id)) || null; },
+    async updateStatus(id, status) {
+      const orders = read();
+      const idx = orders.findIndex(o => String(o.id) === String(id));
+      if (idx >= 0) { orders[idx].status = status; write(orders); return orders[idx]; }
+      return null;
+    }
+  };
+})();
+window.KY = KY;
 /* ---------- Data ---------- */
 const PRODUCTS = [
   // ----- Fast Food -----
