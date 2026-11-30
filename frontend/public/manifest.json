@@ -1,0 +1,22 @@
+{
+  "name": "Kenyangin Yuk",
+  "short_name": "Kenyangin",
+  "description": "Enjoy Your Meal - Pemesanan Menu Restoran",
+  "start_url": "../src/pages/index.html",
+  "display": "standalone",
+  "background_color": "#fff7ee",
+  "theme_color": "#d90429",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "../src/assets/img/burger-classic.webp",
+      "sizes": "192x192",
+      "type": "image/webp"
+    },
+    {
+      "src": "../src/assets/img/burger-classic.webp",
+      "sizes": "512x512",
+      "type": "image/webp"
+    }
+  ]
+}
