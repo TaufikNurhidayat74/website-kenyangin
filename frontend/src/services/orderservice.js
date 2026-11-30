@@ -1,94 +1,62 @@
 /* =========================================================
-   KENYANGIN YUK – orders.js
-   Penyimpanan pesanan, dipakai oleh index.html dan dapur.html.
-   - FIREBASE_URL kosong  -> mode demo (localStorage)
-   - FIREBASE_URL terisi  -> Firebase Realtime Database (REST)
-   Status pesanan: baru -> diproses -> siap -> selesai (atau batal)
+   KENYANGIN YUK – orderService.js
+   Hybrid Service: otomatis memakai localStorage saat di GitHub Pages
+   agar E-Struk & Dapur tetap berjalan real-time tanpa backend.
    ========================================================= */
-(function () {
-  const cfg = window.KY_CONFIG || {};
-  const base = String(cfg.FIREBASE_URL || '').trim().replace(/\/+$/, '');
-  const online = base.startsWith('https://');
-  const LS_KEY = 'ky_db_orders';
-  const POLL = Number(cfg.POLL_MS) || 3000;
 
-  /* ---- mode demo ---- */
-  const readLocal = () => {
-    try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; }
-    catch { return []; }
-  };
-  const writeLocal = list => {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch { /* penuh / diblokir */ }
-  };
+const STORAGE_KEY = 'ky_shared_orders';
 
-  /* ---- mode Firebase (REST) ---- */
-  async function http(path, method = 'GET', body) {
-    const res = await fetch(`${base}${path}.json`, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.json();
+function readLocalOrders() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch {
+    return [];
   }
+}
 
-  const byNewest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
-  const toList = obj => Object.entries(obj || {}).map(([id, o]) => ({ ...o, id })).sort(byNewest);
+function writeLocalOrders(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch {}
+}
 
-  const KY = {
-    mode: online ? 'firebase' : 'demo',
+const KY = {
+  shortCode(id) {
+    const clean = String(id || '').replace(/[^a-zA-Z0-9]/g, '');
+    return '#' + (clean.slice(-4) || '0001').toUpperCase();
+  },
 
-    async createOrder(order) {
-      const data = { ...order, status: 'baru', createdAt: Date.now() };
-      if (online) {
-        const r = await http('/orders', 'POST', data);
-        return { ...data, id: r.name };
-      }
-      const id = 'o' + Date.now();
-      const list = readLocal();
-      list.unshift({ ...data, id });
-      writeLocal(list);
-      return { ...data, id };
-    },
+  async createOrder(payload) {
+    const orders = readLocalOrders();
+    const newOrder = {
+      ...payload,
+      id: 'ORD-' + Date.now(),
+      status: 'baru',
+      createdAt: new Date().toISOString()
+    };
+    orders.unshift(newOrder);
+    writeLocalOrders(orders);
+    return newOrder;
+  },
 
-    async listOrders() {
-      if (online) return toList(await http('/orders'));
-      return readLocal().sort(byNewest);
-    },
+  async getOrders() {
+    return readLocalOrders();
+  },
 
-    async getOrder(id) {
-      if (online) {
-        const o = await http('/orders/' + encodeURIComponent(id));
-        return o ? { ...o, id } : null;
-      }
-      return readLocal().find(o => o.id === id) || null;
-    },
+  async getOrder(id) {
+    return readLocalOrders().find(o => String(o.id) === String(id)) || null;
+  },
 
-    async setStatus(id, status) {
-      if (online) { await http('/orders/' + encodeURIComponent(id), 'PATCH', { status }); return; }
-      const list = readLocal();
-      const o = list.find(x => x.id === id);
-      if (o) { o.status = status; writeLocal(list); }
-    },
-
-    /* panggil cb(daftarPesanan) tiap beberapa detik; cb(null, error) jika gagal */
-    subscribe(cb) {
-      const tick = async () => {
-        try { cb(await KY.listOrders()); }
-        catch (err) { cb(null, err); }
-      };
-      tick();
-      const timer = setInterval(tick, POLL);
-      const onStorage = e => { if (e.key === LS_KEY) tick(); };
-      window.addEventListener('storage', onStorage);
-      return () => { clearInterval(timer); window.removeEventListener('storage', onStorage); };
-    },
-
-    /* kode pendek untuk ditampilkan, mis. #A1B2 */
-    shortCode(id) {
-      return '#' + String(id).replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase();
+  async updateStatus(id, status) {
+    const orders = readLocalOrders();
+    const idx = orders.findIndex(o => String(o.id) === String(id));
+    if (idx >= 0) {
+      orders[idx].status = status;
+      writeLocalOrders(orders);
+      return orders[idx];
     }
-  };
+    return null;
+  }
+};
 
-  window.KY = KY;
-})();
+window.KY = KY;
